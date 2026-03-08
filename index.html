@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stockpile — Retail Inventory System</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body style="margin:0;padding:0;background:#0b0d18">
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react">
+const { useState, useMemo, useEffect, useRef, useCallback } = React;
+// ── seed data ─────────────────────────────────────────────────────────────────
+const initialProducts = [
+  // ── Whiskas Wet Food Pouches (Adult 1+) ──────────────────────────────────
+  { id:1,  name:"Whiskas Pouch Tuna (80g)",                  sku:"WKS-P-TUN",   barcode:"8853301000208", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:50, minStock:20 },
+  { id:2,  name:"Whiskas Pouch Mackerel (80g)",              sku:"WKS-P-MAC",   barcode:"8853301000215", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:50, minStock:20 },
+  { id:3,  name:"Whiskas Pouch Tuna & Chicken (80g)",        sku:"WKS-P-TUC",   barcode:"8853301000222", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:40, minStock:20 },
+  { id:4,  name:"Whiskas Pouch Tuna & Whitefish (80g)",      sku:"WKS-P-TUW",   barcode:"8853301000239", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:40, minStock:20 },
+  { id:5,  name:"Whiskas Pouch Mackerel & Salmon (80g)",     sku:"WKS-P-MAS",   barcode:"8853301000246", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:40, minStock:20 },
+  { id:6,  name:"Whiskas Pouch Seafood Cocktail (80g)",      sku:"WKS-P-SFC",   barcode:"8853301000253", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:35, minStock:20 },
+  { id:7,  name:"Whiskas Pouch Chicken (80g)",               sku:"WKS-P-CHK",   barcode:"8853301000260", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:35, minStock:20 },
+  { id:8,  name:"Whiskas Pouch Saba (80g)",                  sku:"WKS-P-SAB",   barcode:"8853301000277", category:"Adult Pouches",   cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:30, minStock:20 },
+  // ── Whiskas Wet Food Pouches (Kitten 2–12 months) ────────────────────────
+  { id:9,  name:"Whiskas Pouch Kitten Tuna (80g)",           sku:"WKS-PK-TUN",  barcode:"8853301000284", category:"Kitten Pouches",  cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:30, minStock:15 },
+  { id:10, name:"Whiskas Pouch Kitten Chicken (80g)",        sku:"WKS-PK-CHK",  barcode:"8853301000291", category:"Kitten Pouches",  cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:30, minStock:15 },
+  { id:11, name:"Whiskas Pouch Kitten Milk & Tuna (80g)",    sku:"WKS-PK-MLT",  barcode:"8853301000307", category:"Kitten Pouches",  cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:25, minStock:15 },
+  // ── Whiskas Wet Food Pouches (Senior 7+) ─────────────────────────────────
+  { id:12, name:"Whiskas Pouch Senior Tuna (80g)",           sku:"WKS-PS-TUN",  barcode:"8853301000338", category:"Senior Pouches",  cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:20, minStock:10 },
+  { id:13, name:"Whiskas Pouch Senior Mackerel (80g)",       sku:"WKS-PS-MAC",  barcode:"8853301000345", category:"Senior Pouches",  cost:12, priceNormal:18, priceSpecial:16, priceVip:14, stock:20, minStock:10 },
+  // ── Whiskas Value Packs ───────────────────────────────────────────────────
+  { id:14, name:"Whiskas Pouch Value Pack 12x Tuna (80g)",        sku:"WKS-VP-TUN",  barcode:"8853301000400", category:"Value Packs",     cost:130, priceNormal:180, priceSpecial:165, priceVip:150, stock:10, minStock:5 },
+  { id:15, name:"Whiskas Pouch Value Pack 12x Mackerel (80g)",    sku:"WKS-VP-MAC",  barcode:"8853301000417", category:"Value Packs",     cost:130, priceNormal:180, priceSpecial:165, priceVip:150, stock:10, minStock:5 },
+  { id:16, name:"Whiskas Pouch Value Pack 12x Mixed Flavour (80g)",sku:"WKS-VP-MIX",  barcode:"8853301000424", category:"Value Packs",     cost:130, priceNormal:180, priceSpecial:165, priceVip:150, stock:10, minStock:5 },
+];
+
+const initialCustomers = [
+  { id:1, name:"Alice Reyes",  phone:"09171234567", email:"alice@email.com",  address:"123 Maple St", tier:"priceVip",     totalSpent:1240, visits:8 },
+  { id:2, name:"Ben Santos",   phone:"09281234567", email:"ben@email.com",    address:"456 Oak Ave",  tier:"priceSpecial", totalSpent:560,  visits:4 },
+  { id:3, name:"Clara Tan",    phone:"09091234567", email:"clara@email.com",  address:"789 Pine Rd",  tier:"priceNormal",  totalSpent:89,   visits:1 },
+];
+
+// seed some receipt history for demo
+const initialReceipts = [
+  { id:"r1", no:"RCP-DEMO001", customerId:1, date:"Mar 05, 2026  10:30 AM", tierKey:"priceVip",    total:420, items:[{name:"Air Jordan 1 Retro",sku:"AJ1-001",qty:2,price:140},{name:"Carhartt Beanie",sku:"CAR-BNE",qty:1,price:20}],  customer:{name:"Alice Reyes",phone:"09171234567",email:"alice@email.com",address:"123 Maple St"} },
+  { id:"r2", no:"RCP-DEMO002", customerId:1, date:"Feb 20, 2026  02:15 PM", tierKey:"priceVip",    total:289, items:[{name:"Sony WH-1000XM5",sku:"SNY-XM5",qty:1,price:289}],                                                            customer:{name:"Alice Reyes",phone:"09171234567",email:"alice@email.com",address:"123 Maple St"} },
+  { id:"r3", no:"RCP-DEMO003", customerId:2, date:"Mar 01, 2026  11:00 AM", tierKey:"priceSpecial",total:194, items:[{name:"Hydro Flask 32oz",sku:"HF-32",qty:2,price:42},{name:"New Balance 990",sku:"NB-990",qty:1,price:165}],        customer:{name:"Ben Santos",phone:"09281234567",email:"ben@email.com",address:"456 Oak Ave"}   },
+  { id:"r4", no:"RCP-DEMO004", customerId:3, date:"Feb 28, 2026  04:45 PM", tierKey:"priceNormal", total:89,  items:[{name:"Levi's 501 Jeans",sku:"LV-501",qty:1,price:89}],                                                             customer:{name:"Clara Tan",phone:"09091234567",email:"clara@email.com",address:"789 Pine Rd"}  },
+];
+
+const CATEGORIES = ["All","Adult Pouches","Kitten Pouches","Senior Pouches","Value Packs"];
+const TIERS = [
+  { key:"priceNormal",  label:"Normal",  icon:"🏷️", color:"#60a5fa", bg:"#0d1a3a", border:"#1a3060" },
+  { key:"priceSpecial", label:"Special", icon:"⭐", color:"#fbbf24", bg:"#2d2000", border:"#4d3800" },
+  { key:"priceVip",     label:"VIP",     icon:"👑", color:"#c084fc", bg:"#1e0d3a", border:"#3a1a60" },
+];
+const TAX_RATE = 0.00;
+
+// ── utils ─────────────────────────────────────────────────────────────────────
+function genId()        { return Date.now() + Math.random(); }
+function genReceiptNo() { return "RCP-" + Date.now().toString(36).toUpperCase(); }
+function fmt(n)         { return "$" + Number(n).toFixed(2); }
+function nowStr() {
+  const d = new Date();
+  return d.toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"})+"  "+
+    d.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
+}
+function tierLabel(k) { return TIERS.find(t=>t.key===k)?.label||"Normal"; }
+function tierIcon(k)  { return TIERS.find(t=>t.key===k)?.icon ||"🏷️"; }
+function tierColor(k) { return TIERS.find(t=>t.key===k)?.color||"#60a5fa"; }
+function tierBg(k)    { return TIERS.find(t=>t.key===k)?.bg   ||"#0d1a3a"; }
+function tierBorder(k){ return TIERS.find(t=>t.key===k)?.border||"#1a3060"; }
+
+// ── small shared components ───────────────────────────────────────────────────
+function StockStatus({ stock, minStock }) {
+  if(stock===0)       return <span className="badge badge-out">Out of Stock</span>;
+  if(stock<=minStock) return <span className="badge badge-low">Low Stock</span>;
+  return <span className="badge badge-ok">In Stock</span>;
+}
+function MiniBar({ stock, minStock }) {
+  const pct=Math.min(100,minStock>0?(stock/(minStock*2))*100:100);
+  const col=stock===0?"#f87171":stock<=minStock?"#fbbf24":"#34d399";
+  return <div style={{width:52,height:4,background:"#1e2030",borderRadius:2,overflow:"hidden"}}><div style={{width:`${pct}%`,height:"100%",background:col,borderRadius:2,transition:"width .4s"}}/></div>;
+}
+function BarcodeDisplay({ value }) {
+  const bars=useMemo(()=>{const o=[];for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);o.push(((c*37+i*13)%3)+1);o.push(((c*19+i*7)%3)+1);}return[2,1,2,...o,2,1,2];},[value]);
+  const W=bars.reduce((s,b)=>s+b,0);let x=0;
+  return(<svg width="100%" height="40" viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" style={{display:"block"}}>{bars.map((w,i)=>{const rx=x;x+=w;return i%2===0?<rect key={i} x={rx} y={0} width={w} height={32} fill="#dde1f0"/>:null;})}<text x={W/2} y={39} textAnchor="middle" fontSize="5" fill="#9098b0" fontFamily="monospace">{value}</text></svg>);
+}
+function TierPill({ tierKey }) {
+  return <span style={{fontSize:10,fontWeight:700,color:tierColor(tierKey),background:tierBg(tierKey),border:`1px solid ${tierBorder(tierKey)}`,padding:"2px 9px",borderRadius:999,letterSpacing:".06em"}}>{tierIcon(tierKey)} {tierLabel(tierKey)}</span>;
+}
+
+function CameraScanner({ onDetected }) {
+  const vidRef=useRef(null),streamRef=useRef(null),intRef=useRef(null);
+  const [status,setStatus]=useState("starting");
+  const [manual,setManual]=useState("");
+  const [err,setErr]=useState("");
+  const start=useCallback(async()=>{
+    try{
+      const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+      streamRef.current=s;if(vidRef.current)vidRef.current.srcObject=s;setStatus("scanning");
+      if("BarcodeDetector" in window){
+        const det=new window.BarcodeDetector({formats:["ean_13","ean_8","code_128","code_39","upc_a","upc_e","qr_code"]});
+        intRef.current=setInterval(async()=>{if(!vidRef.current)return;try{const b=await det.detect(vidRef.current);if(b.length>0)done(b[0].rawValue);}catch{}},300);
+      }else setStatus("no-detector");
+    }catch(e){setErr(e.message||"Camera denied");setStatus("error");}
+  },[]);
+  useEffect(()=>{start();return()=>{clearInterval(intRef.current);streamRef.current?.getTracks().forEach(t=>t.stop());};},[start]);
+  function done(c){clearInterval(intRef.current);streamRef.current?.getTracks().forEach(t=>t.stop());onDetected(c);}
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:12}}>
+      <div style={{position:"relative",borderRadius:10,overflow:"hidden",background:"#0a0c14",aspectRatio:"4/3",border:"2px solid #2a3050"}}>
+        <video ref={vidRef} autoPlay playsInline muted style={{width:"100%",height:"100%",objectFit:"cover",display:status==="error"?"none":"block"}}/>
+        {status==="scanning"&&<><div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",pointerEvents:"none"}}><div style={{width:"70%",height:2,background:"#00e5ff",boxShadow:"0 0 12px #00e5ff",position:"absolute",animation:"scanline 2s ease-in-out infinite"}}/></div><div style={{position:"absolute",top:10,left:0,right:0,textAlign:"center",fontSize:10,color:"#00e5ff",letterSpacing:".12em",textShadow:"0 0 8px #00e5ff"}}>SCANNING…</div></>}
+        {status==="no-detector"&&<div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,.65)",gap:8}}><div style={{fontSize:26}}>📷</div><div style={{fontSize:11,color:"#9098b0",textAlign:"center",padding:"0 16px"}}>Use manual input below.</div></div>}
+        {status==="starting"&&<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center"}}><div style={{width:28,height:28,border:"3px solid #2a3050",borderTopColor:"#00e5ff",borderRadius:"50%",animation:"spin .8s linear infinite"}}/></div>}
+        {status==="error"&&<div style={{padding:24,display:"flex",flexDirection:"column",alignItems:"center",gap:8}}><div style={{fontSize:28}}>🚫</div><div style={{fontSize:12,color:"#f87171",textAlign:"center"}}>{err}</div></div>}
+      </div>
+      <div style={{display:"flex",gap:8}}>
+        <input className="form-input" style={{flex:1}} placeholder="Enter barcode manually…" value={manual} onChange={e=>setManual(e.target.value)} onKeyDown={e=>e.key==="Enter"&&manual&&done(manual.trim())} autoFocus={status==="error"}/>
+        <button className="btn-primary" onClick={()=>manual&&done(manual.trim())}>Lookup</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Receipt print ─────────────────────────────────────────────────────────────
+function ReceiptPrint({ receipt, storeName, onClose }) {
+  const printRef=useRef(null);
+  const subtotal=receipt.items.reduce((s,i)=>s+i.price*i.qty,0);
+  const tax=subtotal*TAX_RATE, total=receipt.total||subtotal+tax;
+  function doPrint(){
+    const win=window.open("","_blank","width=420,height=800");
+    win.document.write(`<html><head><title>${receipt.no}</title>
+    <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Courier New',monospace;font-size:13px;color:#000;background:#fff;padding:20px;max-width:320px;margin:0 auto}.dash{border:none;border-top:1px dashed #aaa;margin:8px 0}.row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}</style>
+    </head><body>${printRef.current.innerHTML}</body></html>`);
+    win.document.close();win.focus();setTimeout(()=>{win.print();win.close();},400);
+  }
+  const c=receipt.customer;
+  return(
+    <div className="fadein" style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:14,padding:24}}>
+      <div ref={printRef} style={{fontFamily:"'Courier New',monospace",color:"#dde1f0",lineHeight:1.65}}>
+        <div style={{textAlign:"center",fontSize:18,fontWeight:"bold",letterSpacing:".1em",marginBottom:2}}>{storeName||"MY STORE"}</div>
+        <div style={{textAlign:"center",fontSize:11,color:"#606880",marginBottom:10}}>Official Sales Receipt</div>
+        <div style={{borderTop:"1px dashed #2a3050",margin:"8px 0"}}/>
+        {[["Receipt No",receipt.no],["Date",receipt.date]].map(([l,v])=>(
+          <div key={l} style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#606880",marginBottom:2}}><span>{l}</span><span style={{color:"#dde1f0"}}>{v}</span></div>
+        ))}
+        <div style={{borderTop:"1px dashed #2a3050",margin:"10px 0"}}/>
+        <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:8}}>Customer</div>
+        {c?.name    &&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Name</span><span style={{color:"#dde1f0",fontWeight:600}}>{c.name}</span></div>}
+        {c?.phone   &&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Phone</span><span style={{color:"#dde1f0"}}>{c.phone}</span></div>}
+        {c?.email   &&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Email</span><span style={{color:"#dde1f0"}}>{c.email}</span></div>}
+        {c?.address &&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Address</span><span style={{color:"#dde1f0",textAlign:"right",maxWidth:180}}>{c.address}</span></div>}
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}>
+          <span>Tier</span><span style={{color:tierColor(receipt.tierKey),fontWeight:600}}>{tierIcon(receipt.tierKey)} {tierLabel(receipt.tierKey)}</span>
+        </div>
+        <div style={{borderTop:"1px dashed #2a3050",margin:"10px 0"}}/>
+        <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:8}}>Items</div>
+        {receipt.items.map((item,i)=>(
+          <div key={i} style={{marginBottom:8}}>
+            <div style={{fontSize:13,color:"#dde1f0",fontWeight:600}}>{item.name}</div>
+            <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0"}}><span>{item.qty} × {fmt(item.price)}</span><span style={{color:"#dde1f0",fontWeight:600}}>{fmt(item.price*item.qty)}</span></div>
+          </div>
+        ))}
+        <div style={{borderTop:"1px dashed #2a3050",margin:"10px 0"}}/>
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Subtotal</span><span>{fmt(subtotal)}</span></div>
+        {TAX_RATE>0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Tax</span><span>{fmt(tax)}</span></div>}
+        <div style={{display:"flex",justifyContent:"space-between",fontSize:17,fontWeight:"bold",color:"#34d399",borderTop:"2px solid #1e2238",paddingTop:10,marginTop:6}}><span>TOTAL</span><span>{fmt(total)}</span></div>
+        <div style={{textAlign:"center",marginTop:14,fontSize:11,color:"#606880"}}>— Thank you, come again! —</div>
+      </div>
+      <div style={{display:"flex",gap:10,marginTop:20}}>
+        <button className="btn-primary" style={{flex:1}} onClick={doPrint}>🖨️ Print Receipt</button>
+        <button className="btn-ghost" onClick={onClose}>✕ Close</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Customer Receipt History Modal ────────────────────────────────────────────
+function CustomerHistoryModal({ customer, receipts, storeName, onClose }) {
+  const [viewReceipt, setViewReceipt] = useState(null);
+  const custReceipts = useMemo(()=>[...receipts].filter(r=>r.customerId===customer.id).sort((a,b)=>b.id>a.id?1:-1),[receipts,customer.id]);
+  const totalSpent   = custReceipts.reduce((s,r)=>s+r.total,0);
+
+  if(viewReceipt) return(
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setViewReceipt(null)}>
+      <div className="modal" style={{width:520}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+          <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:18,letterSpacing:".08em"}}>RECEIPT DETAIL</div>
+          <button className="icon-btn" onClick={()=>setViewReceipt(null)} style={{fontSize:18,color:"#606880"}}>✕</button>
+        </div>
+        <ReceiptPrint receipt={viewReceipt} storeName={storeName} onClose={()=>setViewReceipt(null)}/>
+      </div>
+    </div>
+  );
+
+  return(
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal" style={{width:640}}>
+        {/* Header */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
+          <div>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,letterSpacing:".08em"}}>PURCHASE HISTORY</div>
+            <div style={{fontSize:13,color:"#dde1f0",marginTop:4,fontWeight:600}}>{customer.name}</div>
+            <div style={{fontSize:11,color:"#606880",marginTop:2}}>{customer.phone} · {customer.email}</div>
+          </div>
+          <button className="icon-btn" onClick={onClose} style={{fontSize:18,color:"#606880"}}>✕</button>
+        </div>
+
+        {/* Customer summary */}
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:20}}>
+          {[
+            {label:"Total Visits",   value:custReceipts.length, color:"#60a5fa"},
+            {label:"Total Spent",    value:fmt(totalSpent),     color:"#34d399"},
+            {label:"Customer Tier",  value:<TierPill tierKey={customer.tier}/>, color:tierColor(customer.tier)},
+          ].map((s,i)=>(
+            <div key={i} style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:10,padding:"12px 14px"}}>
+              <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:6}}>{s.label}</div>
+              {typeof s.value==="string"
+                ?<div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,color:s.color,letterSpacing:".04em"}}>{s.value}</div>
+                :<div style={{marginTop:2}}>{s.value}</div>}
+            </div>
+          ))}
+        </div>
+
+        {/* Receipt list */}
+        {custReceipts.length===0?(
+          <div style={{padding:"40px 0",textAlign:"center",color:"#3a4060",fontSize:13}}>No purchase history yet</div>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:8,maxHeight:400,overflowY:"auto",paddingRight:4}}>
+            {custReceipts.map(r=>{
+              const subtotal=r.items.reduce((s,i)=>s+i.price*i.qty,0);
+              return(
+                <div key={r.id} style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:12,padding:"14px 16px",cursor:"pointer",transition:"border-color .15s"}}
+                  onMouseEnter={e=>e.currentTarget.style.borderColor=tierColor(r.tierKey)}
+                  onMouseLeave={e=>e.currentTarget.style.borderColor="#1e2238"}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10}}>
+                    <div>
+                      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
+                        <span style={{fontFamily:"'DM Mono',monospace",fontSize:12,color:"#dde1f0",fontWeight:600}}>{r.no}</span>
+                        <TierPill tierKey={r.tierKey}/>
+                      </div>
+                      <div style={{fontSize:11,color:"#606880"}}>{r.date}</div>
+                    </div>
+                    <div style={{textAlign:"right"}}>
+                      <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:"#34d399",letterSpacing:".04em"}}>{fmt(r.total)}</div>
+                      <div style={{fontSize:11,color:"#606880"}}>{r.items.length} item{r.items.length!==1?"s":""}</div>
+                    </div>
+                  </div>
+
+                  {/* Items preview */}
+                  <div style={{display:"flex",flexDirection:"column",gap:3,marginBottom:10}}>
+                    {r.items.map((item,i)=>(
+                      <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#9098b0"}}>
+                        <span>{item.qty}× {item.name}</span>
+                        <span style={{color:"#dde1f0"}}>{fmt(item.price*item.qty)}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button onClick={()=>setViewReceipt(r)} style={{width:"100%",background:"transparent",border:"1px solid #2a3050",borderRadius:7,padding:"7px",color:"#9098b0",fontFamily:"inherit",fontSize:11,cursor:"pointer",transition:"all .15s",letterSpacing:".06em",textTransform:"uppercase",fontWeight:700}}
+                    onMouseEnter={e=>{e.currentTarget.style.borderColor="#00e5ff";e.currentTarget.style.color="#dde1f0";}}
+                    onMouseLeave={e=>{e.currentTarget.style.borderColor="#2a3050";e.currentTarget.style.color="#9098b0";}}>
+                    🖨️ View & Reprint
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Customer Selector ─────────────────────────────────────────────────────────
+function CustomerSelector({ customers, value, onChange, onCreateNew }) {
+  const [query,setQuery]=useState(value?.name||"");
+  const [open,setOpen]=useState(false);
+  const ref=useRef(null);
+  useEffect(()=>{if(value)setQuery(value.name);},[value]);
+  useEffect(()=>{
+    function h(e){if(ref.current&&!ref.current.contains(e.target))setOpen(false);}
+    document.addEventListener("mousedown",h);return()=>document.removeEventListener("mousedown",h);
+  },[]);
+  const matches=useMemo(()=>{
+    if(!query)return customers.slice(0,6);
+    const q=query.toLowerCase();
+    return customers.filter(c=>c.name.toLowerCase().includes(q)||c.phone.includes(q)||c.email.toLowerCase().includes(q)).slice(0,6);
+  },[customers,query]);
+  function select(c){onChange(c);setQuery(c.name);setOpen(false);}
+  function clear(){onChange(null);setQuery("");setOpen(false);}
+  return(
+    <div ref={ref} style={{position:"relative"}}>
+      <div style={{display:"flex",gap:8}}>
+        <div style={{position:"relative",flex:1}}>
+          <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",fontSize:13}}>🔍</span>
+          <input className="form-input" style={{paddingLeft:34}} placeholder="Search by name, phone or email…"
+            value={query} onChange={e=>{setQuery(e.target.value);onChange(null);setOpen(true);}} onFocus={()=>setOpen(true)}/>
+        </div>
+        {value&&<button className="btn-ghost" style={{padding:"0 12px",fontSize:16}} onClick={clear}>✕</button>}
+      </div>
+      {open&&(
+        <div style={{position:"absolute",top:"calc(100% + 6px)",left:0,right:0,background:"#0f1120",border:"1px solid #1e2238",borderRadius:10,zIndex:100,overflow:"hidden",boxShadow:"0 8px 32px rgba(0,0,0,.5)"}}>
+          {matches.map(c=>(
+            <div key={c.id} onClick={()=>select(c)} style={{padding:"10px 14px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid #131628",transition:"background .1s"}}
+              onMouseEnter={e=>e.currentTarget.style.background="#1a1e30"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+              <div>
+                <div style={{fontSize:13,color:"#dde1f0",fontWeight:600}}>{c.name}</div>
+                <div style={{fontSize:11,color:"#606880",marginTop:1}}>{c.phone} · {c.email}</div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:3}}>
+                <TierPill tierKey={c.tier}/>
+                <span style={{fontSize:10,color:"#3a4060"}}>{c.visits} visits</span>
+              </div>
+            </div>
+          ))}
+          <div onClick={()=>{setOpen(false);onCreateNew(query);}} style={{padding:"10px 14px",cursor:"pointer",color:"#00e5ff",fontSize:12,fontWeight:700,letterSpacing:".04em",display:"flex",alignItems:"center",gap:8}}
+            onMouseEnter={e=>e.currentTarget.style.background="#0d1a2a"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+            <span style={{fontSize:16}}>+</span> New Customer {query?`"${query}`:""}
+          </div>
+        </div>
+      )}
+      {value&&(
+        <div className="fadein" style={{marginTop:10,background:"#0f1120",border:`1px solid ${tierColor(value.tier)}44`,borderRadius:10,padding:"12px 14px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:"4px 16px"}}>
+          {[["Name",value.name],["Phone",value.phone],["Email",value.email],["Address",value.address]].map(([l,v])=>v?(
+            <div key={l}><div style={{fontSize:9,color:"#606880",textTransform:"uppercase",letterSpacing:".1em"}}>{l}</div><div style={{fontSize:12,color:"#dde1f0",marginTop:1}}>{v}</div></div>
+          ):null)}
+          <div><div style={{fontSize:9,color:"#606880",textTransform:"uppercase",letterSpacing:".1em"}}>Tier</div><div style={{fontSize:12,color:tierColor(value.tier),fontWeight:700,marginTop:1}}>{tierIcon(value.tier)} {tierLabel(value.tier)}</div></div>
+          <div><div style={{fontSize:9,color:"#606880",textTransform:"uppercase",letterSpacing:".1em"}}>Total Spent</div><div style={{fontSize:12,color:"#34d399",marginTop:1}}>{fmt(value.totalSpent||0)}</div></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Customer Form Modal ───────────────────────────────────────────────────────
+function CustomerFormModal({ initial, onSave, onClose }) {
+  const [form,setForm]=useState({name:initial||"",phone:"",email:"",address:"",tier:"priceNormal"});
+  const f=(k,v)=>setForm(p=>({...p,[k]:v}));
+  return(
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal" style={{width:480}}>
+        <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,letterSpacing:".08em",marginBottom:22}}>ADD NEW CUSTOMER</div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px"}}>
+          <div style={{gridColumn:"1/-1",marginBottom:14}}><label className="form-label">Full Name *</label><input className="form-input" value={form.name} onChange={e=>f("name",e.target.value)} placeholder="e.g. John Dela Cruz"/></div>
+          <div style={{marginBottom:14}}><label className="form-label">Phone Number</label><input className="form-input" value={form.phone} onChange={e=>f("phone",e.target.value)} placeholder="09171234567"/></div>
+          <div style={{marginBottom:14}}><label className="form-label">Email</label><input className="form-input" value={form.email} onChange={e=>f("email",e.target.value)} placeholder="email@example.com"/></div>
+          <div style={{gridColumn:"1/-1",marginBottom:14}}><label className="form-label">Address</label><input className="form-input" value={form.address} onChange={e=>f("address",e.target.value)} placeholder="Street, City"/></div>
+          <div style={{gridColumn:"1/-1",marginBottom:20}}>
+            <label className="form-label">Customer Tier</label>
+            <div style={{display:"flex",gap:8,marginTop:4}}>
+              {TIERS.map(t=>(
+                <button key={t.key} onClick={()=>f("tier",t.key)} style={{flex:1,padding:"10px 6px",borderRadius:10,cursor:"pointer",textAlign:"center",background:form.tier===t.key?t.bg:"#0b0d18",border:`2px solid ${form.tier===t.key?t.color:"#232640"}`,transition:"all .15s"}}>
+                  <div style={{fontSize:16}}>{t.icon}</div>
+                  <div style={{fontSize:10,color:form.tier===t.key?t.color:"#606880",textTransform:"uppercase",letterSpacing:".08em",marginTop:4}}>{t.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
+          <button className="btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn-primary" onClick={()=>{if(!form.name)return;onSave({...form,id:genId(),totalSpent:0,visits:0});}}>Save Customer</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── POS Panel ─────────────────────────────────────────────────────────────────
+function POSPanel({ products, customers, onSaleComplete, onNewCustomer, storeName }) {
+  const [cart,setCart]           = useState([]);
+  const [customer,setCustomer]   = useState(null);
+  const [tier,setTier]           = useState("priceNormal");
+  const [scanInput,setScanInput] = useState("");
+  const [feedback,setFeedback]   = useState(null);
+  const [receipt,setReceipt]     = useState(null);
+  const [scanning,setScanning]   = useState(false);
+  const [newCustPre,setNewCustPre]=useState(null);
+
+  useEffect(()=>{
+    if(customer){setTier(customer.tier);setCart(prev=>prev.map(i=>{const p=products.find(pp=>pp.id===i.id);return p?{...i,price:p[customer.tier],tierKey:customer.tier}:i;}));}
+  },[customer]);
+
+  const buf=useRef(""),tmr=useRef(null);
+  useEffect(()=>{
+    function ok(e){
+      if(e.key==="Enter"){const c=buf.current.trim();buf.current="";if(c.length>3)addByBarcode(c);}
+      else if(e.key.length===1){buf.current+=e.key;clearTimeout(tmr.current);tmr.current=setTimeout(()=>{buf.current="";},100);}
+    }
+    window.addEventListener("keydown",ok);return()=>window.removeEventListener("keydown",ok);
+  },[products,tier,cart]);
+
+  function addByBarcode(code){
+    const p=products.find(p=>p.barcode===code||p.sku===code);
+    if(!p){flash("err",`Not found: ${code}`);return;}
+    if(p.stock<=0){flash("err",`${p.name} is out of stock`);return;}
+    addToCart(p);
+  }
+  function addToCart(p){
+    setCart(prev=>{
+      const ex=prev.find(i=>i.id===p.id&&i.tierKey===tier);
+      if(ex)return prev.map(i=>i.id===p.id&&i.tierKey===tier?{...i,qty:i.qty+1}:i);
+      return[...prev,{id:p.id,name:p.name,sku:p.sku,price:p[tier],tierKey:tier,qty:1,maxStock:p.stock}];
+    });
+    flash("ok",`Added: ${p.name}`);setScanInput("");
+  }
+  function removeItem(idx){setCart(prev=>prev.filter((_,i)=>i!==idx));}
+  function changeQty(idx,d){setCart(prev=>prev.map((item,i)=>{if(i!==idx)return item;const nq=item.qty+d;return nq<=0?null:{...item,qty:Math.min(nq,item.maxStock)};}).filter(Boolean));}
+  function flash(type,msg){setFeedback({type,msg});setTimeout(()=>setFeedback(null),2500);}
+
+  const subtotal=cart.reduce((s,i)=>s+i.price*i.qty,0);
+  const tax=subtotal*TAX_RATE,total=subtotal+tax;
+
+  function checkout(){
+    if(cart.length===0)return;
+    const rec={
+      id:genId(), no:genReceiptNo(), customerId:customer?.id||null,
+      date:nowStr(), tierKey:tier, total,
+      customer:customer?{name:customer.name,phone:customer.phone,email:customer.email,address:customer.address}:null,
+      items:cart.map(i=>({...i}))
+    };
+    onSaleComplete(cart,customer,total,rec);
+    setReceipt(rec);setCart([]);setCustomer(null);
+  }
+
+  if(receipt)return <ReceiptPrint receipt={receipt} storeName={storeName} onClose={()=>setReceipt(null)}/>;
+
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:16}}>
+      <div><label className="form-label">Customer</label><CustomerSelector customers={customers} value={customer} onChange={setCustomer} onCreateNew={n=>setNewCustPre(n)}/></div>
+      <div>
+        <label className="form-label">Price Tier {customer&&<span style={{color:"#606880"}}>(auto from customer)</span>}</label>
+        <div style={{display:"flex",gap:8}}>
+          {TIERS.map(t=>(
+            <button key={t.key} onClick={()=>{setTier(t.key);setCart(prev=>prev.map(i=>{const p=products.find(pp=>pp.id===i.id);return p?{...i,price:p[t.key],tierKey:t.key}:i;}));}} style={{flex:1,padding:"9px 6px",borderRadius:10,cursor:"pointer",transition:"all .18s",textAlign:"center",background:tier===t.key?t.bg:"#0f1120",border:`2px solid ${tier===t.key?t.color:"#1e2238"}`}}>
+              <div style={{fontSize:15}}>{t.icon}</div>
+              <div style={{fontSize:10,color:tier===t.key?t.color:"#606880",textTransform:"uppercase",letterSpacing:".08em",marginTop:3}}>{t.label}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <label className="form-label">Add Product</label>
+        <div style={{display:"flex",gap:8}}>
+          <input className="form-input" style={{flex:1}} placeholder="Scan barcode or type product name…" value={scanInput}
+            onChange={e=>setScanInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&scanInput&&addByBarcode(scanInput.trim())}/>
+          <button className="btn-ghost" style={{whiteSpace:"nowrap"}} onClick={()=>setScanning(s=>!s)}>📷</button>
+        </div>
+        {scanning&&<div style={{marginTop:10}}><CameraScanner onDetected={code=>{addByBarcode(code);setScanning(false);}}/></div>}
+        {scanInput.length>0&&!scanning&&(()=>{
+          const m=products.filter(p=>p.name.toLowerCase().includes(scanInput.toLowerCase())||p.sku.toLowerCase().includes(scanInput.toLowerCase())).slice(0,5);
+          if(!m.length)return null;
+          return(<div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:8,marginTop:4,overflow:"hidden"}}>
+            {m.map(p=>(<div key={p.id} onClick={()=>addToCart(p)} style={{padding:"10px 14px",cursor:"pointer",display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid #131628"}}
+              onMouseEnter={e=>e.currentTarget.style.background="#1a1e30"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+              <div><div style={{fontSize:13,color:"#dde1f0"}}>{p.name}</div><div style={{fontSize:11,color:"#606880"}}>{p.sku} · Stock: {p.stock}</div></div>
+              <div style={{fontSize:14,fontWeight:700,color:tierColor(tier)}}>{fmt(p[tier])}</div>
+            </div>))}
+          </div>);
+        })()}
+      </div>
+      {feedback&&<div className="fadein" style={{padding:"8px 14px",borderRadius:8,fontSize:12,color:feedback.type==="ok"?"#34d399":"#f87171",background:feedback.type==="ok"?"#0d3326":"#2d0d0d",border:`1px solid ${feedback.type==="ok"?"#1a5240":"#4d1a1a"}`}}>{feedback.msg}</div>}
+      <div>
+        <label className="form-label">Cart ({cart.length} item{cart.length!==1?"s":""})</label>
+        {cart.length===0?<div style={{padding:"24px 0",textAlign:"center",color:"#3a4060",fontSize:13}}>No items — scan or search above</div>:(
+          <div style={{display:"flex",flexDirection:"column",gap:6}}>
+            {cart.map((item,idx)=>{const t=TIERS.find(t=>t.key===item.tierKey);return(
+              <div key={idx} style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:10,padding:"10px 14px",display:"flex",alignItems:"center",gap:10}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:13,color:"#dde1f0",fontWeight:500,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.name}</div>
+                  <div style={{fontSize:11,color:"#606880",marginTop:1}}>{item.sku} · <span style={{color:t.color}}>{t.icon} {t.label}</span> · {fmt(item.price)}</div>
+                </div>
+                <div style={{display:"flex",alignItems:"center",gap:6}}>
+                  <button className="icon-btn" style={{background:"#1a1e30",width:28,height:28,borderRadius:6,fontSize:14,color:"#dde1f0"}} onClick={()=>changeQty(idx,-1)}>−</button>
+                  <span style={{fontSize:14,fontWeight:700,color:"#dde1f0",minWidth:20,textAlign:"center"}}>{item.qty}</span>
+                  <button className="icon-btn" style={{background:"#1a1e30",width:28,height:28,borderRadius:6,fontSize:14,color:"#dde1f0"}} onClick={()=>changeQty(idx,+1)}>+</button>
+                </div>
+                <div style={{fontSize:14,fontWeight:700,color:"#34d399",minWidth:60,textAlign:"right"}}>{fmt(item.price*item.qty)}</div>
+                <button className="icon-btn" style={{color:"#f87171"}} onClick={()=>removeItem(idx)}>✕</button>
+              </div>
+            );})}
+          </div>
+        )}
+      </div>
+      {cart.length>0&&(
+        <div style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:12,padding:16}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Subtotal</span><span>{fmt(subtotal)}</span></div>
+          {TAX_RATE>0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"#9098b0",marginBottom:3}}><span>Tax</span><span>{fmt(tax)}</span></div>}
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:18,fontWeight:"bold",color:"#34d399",borderTop:"1px solid #1e2238",paddingTop:10,marginTop:6}}><span>TOTAL</span><span>{fmt(total)}</span></div>
+          <button className="btn-primary" style={{width:"100%",marginTop:14,padding:"12px",fontSize:15,borderRadius:10}} onClick={checkout}>🧾 Checkout & Print Receipt</button>
+        </div>
+      )}
+      {newCustPre!==null&&<CustomerFormModal initial={newCustPre} onSave={c=>{onNewCustomer(c);setCustomer(c);setNewCustPre(null);}} onClose={()=>setNewCustPre(null)}/>}
+    </div>
+  );
+}
+
+// ── Customers Tab ─────────────────────────────────────────────────────────────
+function CustomersTab({ customers, receipts, storeName, onAdd, onEdit, onDelete }) {
+  const [search,setSearch]=useState("");
+  const [editTarget,setEditTarget]=useState(null);
+  const [showAdd,setShowAdd]=useState(false);
+  const [deleteId,setDeleteId]=useState(null);
+  const [historyCustomer,setHistoryCustomer]=useState(null);
+
+  const list=useMemo(()=>{const q=search.toLowerCase();return customers.filter(c=>c.name.toLowerCase().includes(q)||c.phone.includes(q)||c.email.toLowerCase().includes(q));},[customers,search]);
+
+  function EditModal({ customer, onSave, onClose }){
+    const [form,setForm]=useState({...customer});const f=(k,v)=>setForm(p=>({...p,[k]:v}));
+    return(
+      <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+        <div className="modal" style={{width:480}}>
+          <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,letterSpacing:".08em",marginBottom:22}}>EDIT CUSTOMER</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px"}}>
+            <div style={{gridColumn:"1/-1",marginBottom:14}}><label className="form-label">Full Name</label><input className="form-input" value={form.name} onChange={e=>f("name",e.target.value)}/></div>
+            <div style={{marginBottom:14}}><label className="form-label">Phone</label><input className="form-input" value={form.phone} onChange={e=>f("phone",e.target.value)}/></div>
+            <div style={{marginBottom:14}}><label className="form-label">Email</label><input className="form-input" value={form.email} onChange={e=>f("email",e.target.value)}/></div>
+            <div style={{gridColumn:"1/-1",marginBottom:14}}><label className="form-label">Address</label><input className="form-input" value={form.address} onChange={e=>f("address",e.target.value)}/></div>
+            <div style={{gridColumn:"1/-1",marginBottom:20}}>
+              <label className="form-label">Tier</label>
+              <div style={{display:"flex",gap:8,marginTop:4}}>
+                {TIERS.map(t=>(<button key={t.key} onClick={()=>f("tier",t.key)} style={{flex:1,padding:"10px 6px",borderRadius:10,cursor:"pointer",textAlign:"center",background:form.tier===t.key?t.bg:"#0b0d18",border:`2px solid ${form.tier===t.key?t.color:"#232640"}`,transition:"all .15s"}}><div style={{fontSize:16}}>{t.icon}</div><div style={{fontSize:10,color:form.tier===t.key?t.color:"#606880",textTransform:"uppercase",letterSpacing:".08em",marginTop:4}}>{t.label}</div></button>))}
+              </div>
+            </div>
+          </div>
+          <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
+            <button className="btn-ghost" onClick={onClose}>Cancel</button>
+            <button className="btn-primary" onClick={()=>onSave(form)}>Save Changes</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return(
+    <div style={{padding:"24px 28px",maxWidth:1200,margin:"0 auto"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:22,flexWrap:"wrap",gap:12}}>
+        <div>
+          <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,letterSpacing:".08em"}}>CUSTOMERS</div>
+          <div style={{fontSize:11,color:"#3a4060",marginTop:2}}>{customers.length} registered</div>
+        </div>
+        <button className="btn-primary" onClick={()=>setShowAdd(true)}>+ Add Customer</button>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:14,marginBottom:22}}>
+        {TIERS.map(t=>(<div key={t.key} className="stat-card" style={{borderColor:t.border}}><div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em"}}>{t.icon} {t.label} Members</div><div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,color:t.color,marginTop:8}}>{customers.filter(c=>c.tier===t.key).length}</div></div>))}
+      </div>
+      <div style={{position:"relative",marginBottom:18}}>
+        <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#3a3f60",fontSize:13}}>🔍</span>
+        <input className="form-input" style={{paddingLeft:36}} placeholder="Search by name, phone or email…" value={search} onChange={e=>setSearch(e.target.value)}/>
+      </div>
+      <div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:14,overflow:"hidden"}}>
+        <div style={{overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse"}}>
+            <thead><tr style={{borderBottom:"1px solid #1a1e30"}}>
+              {["Name","Phone","Email","Address","Tier","Visits","Total Spent","History",""].map(h=>(
+                <th key={h} style={{padding:"12px 16px",textAlign:"left",fontSize:10,color:"#606880",fontWeight:500,textTransform:"uppercase",letterSpacing:".1em",whiteSpace:"nowrap"}}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {list.length===0?<tr><td colSpan={9} style={{padding:40,textAlign:"center",color:"#3a3f60",fontSize:13}}>No customers found</td></tr>
+              :list.map((c,i)=>{
+                const custReceipts=receipts.filter(r=>r.customerId===c.id);
+                return(
+                  <tr key={c.id} className="row-hover" style={{borderBottom:i<list.length-1?"1px solid #131628":"none"}}>
+                    <td style={{padding:"12px 16px",fontSize:13,color:"#dde1f0",fontWeight:600}}>{c.name}</td>
+                    <td style={{padding:"12px 16px",fontSize:12,color:"#9098b0"}}>{c.phone||"—"}</td>
+                    <td style={{padding:"12px 16px",fontSize:12,color:"#9098b0"}}>{c.email||"—"}</td>
+                    <td style={{padding:"12px 16px",fontSize:12,color:"#9098b0"}}>{c.address||"—"}</td>
+                    <td style={{padding:"12px 16px"}}><TierPill tierKey={c.tier}/></td>
+                    <td style={{padding:"12px 16px",fontSize:13,color:"#dde1f0",textAlign:"center"}}>{c.visits||0}</td>
+                    <td style={{padding:"12px 16px",fontSize:13,color:"#34d399",fontWeight:600}}>{fmt(c.totalSpent||0)}</td>
+                    <td style={{padding:"12px 16px"}}>
+                      <button onClick={()=>setHistoryCustomer(c)} style={{background:"#0d1a2a",border:"1px solid #1a3060",borderRadius:7,padding:"5px 12px",color:"#60a5fa",fontFamily:"inherit",fontSize:11,cursor:"pointer",fontWeight:700,letterSpacing:".04em",whiteSpace:"nowrap",transition:"all .15s"}}
+                        onMouseEnter={e=>{e.currentTarget.style.background="#1a3060";}} onMouseLeave={e=>{e.currentTarget.style.background="#0d1a2a";}}>
+                        🧾 {custReceipts.length} receipt{custReceipts.length!==1?"s":""}
+                      </button>
+                    </td>
+                    <td style={{padding:"12px 16px"}}>
+                      <div style={{display:"flex",gap:2}}>
+                        <button className="icon-btn" onClick={()=>setEditTarget(c)}>✏️</button>
+                        <button className="icon-btn" onClick={()=>setDeleteId(c.id)}>🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {showAdd&&<CustomerFormModal initial="" onSave={c=>{onAdd(c);setShowAdd(false);}} onClose={()=>setShowAdd(false)}/>}
+      {editTarget&&<EditModal customer={editTarget} onSave={c=>{onEdit(c);setEditTarget(null);}} onClose={()=>setEditTarget(null)}/>}
+      {historyCustomer&&<CustomerHistoryModal customer={historyCustomer} receipts={receipts} storeName={storeName} onClose={()=>setHistoryCustomer(null)}/>}
+      {deleteId!==null&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setDeleteId(null)}>
+          <div className="modal" style={{width:360}}>
+            <div style={{fontSize:36,marginBottom:12}}>🗑️</div>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,letterSpacing:".08em",marginBottom:10}}>DELETE CUSTOMER?</div>
+            <div style={{fontSize:13,color:"#9098b0",marginBottom:24}}>This cannot be undone.</div>
+            <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
+              <button className="btn-ghost" onClick={()=>setDeleteId(null)}>Cancel</button>
+              <button className="btn-danger" onClick={()=>{onDelete(deleteId);setDeleteId(null);}}>Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Product Report Modal ──────────────────────────────────────────────────────
+function ProductReportModal({ product, receipts, onClose }) {
+  // gather all sales of this product across all receipts
+  const sales = useMemo(() => {
+    const rows = [];
+    receipts.forEach(r => {
+      r.items.forEach(item => {
+        if (item.id === product.id || item.sku === product.sku) {
+          rows.push({
+            receiptNo: r.no,
+            date: r.date,
+            customerName: r.customer?.name || "Walk-in",
+            tierKey: r.tierKey,
+            qty: item.qty,
+            price: item.price,
+            subtotal: item.price * item.qty,
+            profit: (item.price - product.cost) * item.qty,
+          });
+        }
+      });
+    });
+    return rows.sort((a,b) => b.date > a.date ? 1 : -1);
+  }, [receipts, product]);
+
+  const totalUnitsSold = sales.reduce((s,r)=>s+r.qty, 0);
+  const totalRevenue   = sales.reduce((s,r)=>s+r.subtotal, 0);
+  const totalProfit    = sales.reduce((s,r)=>s+r.profit, 0);
+  const profitMargin   = totalRevenue > 0 ? ((totalProfit/totalRevenue)*100).toFixed(1) : "0.0";
+  const stockValue     = product.stock * product.priceNormal;
+
+  // tier breakdown
+  const tierBreakdown = TIERS.map(t => {
+    const ts = sales.filter(s=>s.tierKey===t.key);
+    return { ...t, units: ts.reduce((s,r)=>s+r.qty,0), revenue: ts.reduce((s,r)=>s+r.subtotal,0) };
+  });
+
+  return (
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal" style={{width:680}}>
+        {/* Header */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
+          <div>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,letterSpacing:".08em"}}>PRODUCT REPORT</div>
+            <div style={{fontSize:14,color:"#dde1f0",marginTop:4,fontWeight:600}}>{product.name}</div>
+            <div style={{fontSize:11,color:"#606880",marginTop:2}}>{product.sku} · {product.barcode} · <span className="badge badge-cat">{product.category}</span></div>
+          </div>
+          <button className="icon-btn" onClick={onClose} style={{fontSize:18,color:"#606880"}}>✕</button>
+        </div>
+
+        {/* Summary stats */}
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10,marginBottom:20}}>
+          {[
+            { label:"Units Sold",    value:totalUnitsSold,           color:"#60a5fa", icon:"📦" },
+            { label:"Total Revenue", value:`฿${totalRevenue.toLocaleString()}`, color:"#34d399", icon:"💰" },
+            { label:"Total Profit",  value:`฿${totalProfit.toLocaleString()}`,  color:"#a3e635", icon:"📈" },
+            { label:"Profit Margin", value:`${profitMargin}%`,        color:"#fbbf24", icon:"%" },
+          ].map(s=>(
+            <div key={s.label} style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:10,padding:"12px 14px"}}>
+              <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:6}}>{s.icon} {s.label}</div>
+              <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,color:s.color,letterSpacing:".04em"}}>{s.value}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Pricing & Stock info */}
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20}}>
+          <div style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:10,padding:"14px 16px"}}>
+            <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:10}}>Pricing</div>
+            <div style={{display:"flex",flexDirection:"column",gap:6}}>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}><span style={{color:"#606880"}}>Cost</span><span style={{color:"#dde1f0"}}>฿{product.cost}</span></div>
+              {TIERS.map(t=>(
+                <div key={t.key} style={{display:"flex",justifyContent:"space-between",fontSize:12}}>
+                  <span style={{color:t.color}}>{t.icon} {t.label}</span>
+                  <span style={{color:"#dde1f0",fontWeight:600}}>฿{product[t.key]} <span style={{color:"#3a4060",fontWeight:400}}>(+฿{product[t.key]-product.cost})</span></span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:10,padding:"14px 16px"}}>
+            <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:10}}>Stock</div>
+            <div style={{display:"flex",flexDirection:"column",gap:6}}>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}><span style={{color:"#606880"}}>Current Stock</span><span style={{color:product.stock===0?"#f87171":product.stock<=product.minStock?"#fbbf24":"#34d399",fontWeight:700}}>{product.stock} units</span></div>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}><span style={{color:"#606880"}}>Min Stock</span><span style={{color:"#dde1f0"}}>{product.minStock} units</span></div>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}><span style={{color:"#606880"}}>Stock Value</span><span style={{color:"#dde1f0"}}>฿{stockValue.toLocaleString()}</span></div>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:12}}><span style={{color:"#606880"}}>Status</span><StockStatus stock={product.stock} minStock={product.minStock}/></div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sales by tier */}
+        <div style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:10,padding:"14px 16px",marginBottom:20}}>
+          <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:12}}>Sales by Tier</div>
+          <div style={{display:"flex",gap:10}}>
+            {tierBreakdown.map(t=>(
+              <div key={t.key} style={{flex:1,background:t.bg,border:`1px solid ${t.border}`,borderRadius:8,padding:"10px 12px",textAlign:"center"}}>
+                <div style={{fontSize:16,marginBottom:4}}>{t.icon}</div>
+                <div style={{fontSize:10,color:t.color,textTransform:"uppercase",letterSpacing:".08em",marginBottom:6}}>{t.label}</div>
+                <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,color:t.color}}>{t.units}</div>
+                <div style={{fontSize:10,color:"#606880",marginTop:2}}>units · ฿{t.revenue.toLocaleString()}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Sales history */}
+        <div>
+          <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em",marginBottom:10}}>Sales History ({sales.length} transaction{sales.length!==1?"s":""})</div>
+          {sales.length===0?(
+            <div style={{padding:"28px 0",textAlign:"center",color:"#3a4060",fontSize:13}}>No sales recorded yet for this product</div>
+          ):(
+            <div style={{maxHeight:260,overflowY:"auto",paddingRight:4}}>
+              <table style={{width:"100%",borderCollapse:"collapse"}}>
+                <thead><tr style={{borderBottom:"1px solid #1a1e30"}}>
+                  {["Date","Receipt","Customer","Tier","Qty","Price","Subtotal","Profit"].map(h=>(
+                    <th key={h} style={{padding:"8px 10px",textAlign:"left",fontSize:9,color:"#606880",fontWeight:500,textTransform:"uppercase",letterSpacing:".08em",whiteSpace:"nowrap"}}>{h}</th>
+                  ))}
+                </tr></thead>
+                <tbody>
+                  {sales.map((s,i)=>(
+                    <tr key={i} className="row-hover" style={{borderBottom:i<sales.length-1?"1px solid #0f1120":"none"}}>
+                      <td style={{padding:"9px 10px",fontSize:11,color:"#9098b0",whiteSpace:"nowrap"}}>{s.date}</td>
+                      <td style={{padding:"9px 10px",fontSize:11,color:"#606880",fontFamily:"monospace"}}>{s.receiptNo}</td>
+                      <td style={{padding:"9px 10px",fontSize:12,color:"#dde1f0"}}>{s.customerName}</td>
+                      <td style={{padding:"9px 10px"}}><TierPill tierKey={s.tierKey}/></td>
+                      <td style={{padding:"9px 10px",fontSize:12,color:"#dde1f0",textAlign:"center",fontWeight:700}}>{s.qty}</td>
+                      <td style={{padding:"9px 10px",fontSize:12,color:"#9098b0"}}>฿{s.price}</td>
+                      <td style={{padding:"9px 10px",fontSize:12,color:"#34d399",fontWeight:600}}>฿{s.subtotal.toLocaleString()}</td>
+                      <td style={{padding:"9px 10px",fontSize:12,color:s.profit>=0?"#a3e635":"#f87171",fontWeight:600}}>฿{s.profit.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Sales & Reporting Tab ─────────────────────────────────────────────────────
+function SalesReports({ receipts, products }) {
+  const [period, setPeriod] = useState("daily");
+
+  // ── date helpers ────────────────────────────────────────────────────────────
+  function parseDate(str) {
+    // str like "Mar 05, 2026  10:30 AM"
+    try { return new Date(str.replace(/\s{2,}/," ")); } catch { return new Date(); }
+  }
+  const now = new Date();
+
+  function inPeriod(r) {
+    const d = parseDate(r.date);
+    if (period === "daily")   return d.toDateString() === now.toDateString();
+    if (period === "weekly")  { const w=new Date(now); w.setDate(now.getDate()-6); return d >= w; }
+    if (period === "monthly") return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear();
+    return true; // all time
+  }
+
+  const filtered = useMemo(() => receipts.filter(inPeriod), [receipts, period]);
+
+  // ── aggregates ──────────────────────────────────────────────────────────────
+  const totalRevenue  = filtered.reduce((s,r)=>s+r.total,0);
+  const totalOrders   = filtered.length;
+  const avgOrder      = totalOrders ? totalRevenue/totalOrders : 0;
+
+  // profit = sum of (price - cost)*qty for each item
+  const totalProfit = useMemo(()=>{
+    return filtered.reduce((sum,r)=>{
+      return sum + r.items.reduce((s,item)=>{
+        const p = products.find(p=>p.id===item.id||p.sku===item.sku);
+        return s + (item.price - (p?.cost||0)) * item.qty;
+      },0);
+    },0);
+  },[filtered,products]);
+
+  const totalCost    = totalRevenue - totalProfit;
+  const profitMargin = totalRevenue > 0 ? ((totalProfit/totalRevenue)*100).toFixed(1) : "0.0";
+
+  // ── best sellers ────────────────────────────────────────────────────────────
+  const bestSellers = useMemo(()=>{
+    const map = {};
+    filtered.forEach(r=>{
+      r.items.forEach(item=>{
+        const key = item.sku||item.name;
+        if(!map[key]) map[key]={ name:item.name, sku:item.sku||"", units:0, revenue:0 };
+        map[key].units   += item.qty;
+        map[key].revenue += item.price * item.qty;
+      });
+    });
+    return Object.values(map).sort((a,b)=>b.units-a.units).slice(0,8);
+  },[filtered]);
+
+  const maxUnits = bestSellers[0]?.units || 1;
+
+  // ── daily revenue chart data (last 14 days) ─────────────────────────────────
+  const chartData = useMemo(()=>{
+    const days = [];
+    for(let i=13;i>=0;i--){
+      const d = new Date(now); d.setDate(now.getDate()-i);
+      const label = d.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+      const rev   = receipts.filter(r=>parseDate(r.date).toDateString()===d.toDateString()).reduce((s,r)=>s+r.total,0);
+      const prof  = receipts.filter(r=>parseDate(r.date).toDateString()===d.toDateString()).reduce((sum,r)=>{
+        return sum + r.items.reduce((s,item)=>{ const p=products.find(p=>p.id===item.id||p.sku===item.sku); return s+(item.price-(p?.cost||0))*item.qty; },0);
+      },0);
+      days.push({ label, rev, prof });
+    }
+    return days;
+  },[receipts,products]);
+
+  const maxRev = Math.max(...chartData.map(d=>d.rev), 1);
+
+  // ── tier breakdown ───────────────────────────────────────────────────────────
+  const tierData = TIERS.map(t=>{
+    const tr = filtered.filter(r=>r.tierKey===t.key);
+    return { ...t, orders:tr.length, revenue:tr.reduce((s,r)=>s+r.total,0) };
+  });
+
+  // ── export helpers ───────────────────────────────────────────────────────────
+  function exportCSV() {
+    const rows = [["Receipt No","Date","Customer","Tier","Items","Total (฿)","Profit (฿)"]];
+    filtered.forEach(r=>{
+      const profit = r.items.reduce((s,item)=>{ const p=products.find(p=>p.id===item.id||p.sku===item.sku); return s+(item.price-(p?.cost||0))*item.qty; },0);
+      rows.push([r.no, r.date, r.customer?.name||"Walk-in", tierLabel(r.tierKey), r.items.map(i=>`${i.qty}x ${i.name}`).join("; "), r.total.toFixed(2), profit.toFixed(2)]);
+    });
+    const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("
+");
+    const blob = new Blob([csv], {type:"text/csv"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = `sales_report_${period}_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  }
+
+  function exportPDF() {
+    const win = window.open("","_blank","width=900,height=700");
+    const rows = filtered.map(r=>{
+      const profit = r.items.reduce((s,item)=>{ const p=products.find(p=>p.id===item.id||p.sku===item.sku); return s+(item.price-(p?.cost||0))*item.qty; },0);
+      return `<tr><td>${r.no}</td><td>${r.date}</td><td>${r.customer?.name||"Walk-in"}</td><td>${tierLabel(r.tierKey)}</td><td>${r.items.map(i=>`${i.qty}× ${i.name}`).join("<br/>")}</td><td>฿${r.total.toFixed(2)}</td><td>฿${profit.toFixed(2)}</td></tr>`;
+    }).join("");
+    win.document.write(`<html><head><title>Sales Report</title>
+    <style>body{font-family:sans-serif;padding:24px;color:#111}h1{font-size:20px;margin-bottom:4px}h2{font-size:13px;color:#666;margin-bottom:20px;font-weight:400}
+    .summary{display:flex;gap:20px;margin-bottom:24px}.card{background:#f5f5f5;border-radius:8px;padding:12px 18px;min-width:120px}.card .label{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.06em}.card .val{font-size:22px;font-weight:bold;margin-top:4px}
+    table{width:100%;border-collapse:collapse;font-size:12px}th{background:#111;color:#fff;padding:8px 10px;text-align:left}td{padding:7px 10px;border-bottom:1px solid #eee}tr:nth-child(even){background:#fafafa}
+    </style></head><body>
+    <h1>Sales Report — ${period.charAt(0).toUpperCase()+period.slice(1)}</h1>
+    <h2>Generated: ${nowStr()}</h2>
+    <div class="summary">
+      <div class="card"><div class="label">Revenue</div><div class="val">฿${totalRevenue.toLocaleString()}</div></div>
+      <div class="card"><div class="label">Profit</div><div class="val">฿${totalProfit.toLocaleString()}</div></div>
+      <div class="card"><div class="label">Orders</div><div class="val">${totalOrders}</div></div>
+      <div class="card"><div class="label">Margin</div><div class="val">${profitMargin}%</div></div>
+    </div>
+    <table><thead><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Tier</th><th>Items</th><th>Total</th><th>Profit</th></tr></thead>
+    <tbody>${rows||"<tr><td colspan=7 style='text-align:center;color:#999;padding:20px'>No sales in this period</td></tr>"}</tbody></table>
+    </body></html>`);
+    win.document.close(); win.focus(); setTimeout(()=>{win.print();},400);
+  }
+
+  const PERIODS = [{id:"daily",label:"Today"},{id:"weekly",label:"This Week"},{id:"monthly",label:"This Month"},{id:"all",label:"All Time"}];
+
+  return (
+    <div style={{padding:"24px 28px",maxWidth:1400,margin:"0 auto"}}>
+      {/* Header row */}
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:24,flexWrap:"wrap",gap:12}}>
+        <div>
+          <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,letterSpacing:".08em"}}>SALES & REPORTS</div>
+          <div style={{fontSize:11,color:"#3a4060",marginTop:2}}>{totalOrders} transactions in selected period</div>
+        </div>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+          {PERIODS.map(p=>(
+            <button key={p.id} className={`chip${period===p.id?" active":""}`} onClick={()=>setPeriod(p.id)}>{p.label}</button>
+          ))}
+          <button className="btn-ghost" style={{padding:"7px 14px",fontSize:12}} onClick={exportCSV}>⬇️ CSV</button>
+          <button className="btn-primary" style={{padding:"7px 14px",fontSize:12}} onClick={exportPDF}>🖨️ PDF</button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:24}}>
+        {[
+          {label:"Total Revenue",  value:`฿${totalRevenue.toLocaleString()}`,  sub:`${totalOrders} orders`,           color:"#34d399", icon:"💰"},
+          {label:"Total Profit",   value:`฿${totalProfit.toLocaleString()}`,   sub:`Margin: ${profitMargin}%`,        color:"#a3e635", icon:"📈"},
+          {label:"Total Cost",     value:`฿${totalCost.toLocaleString()}`,     sub:"Cost of goods sold",              color:"#f87171", icon:"📦"},
+          {label:"Avg Order Value",value:`฿${avgOrder.toFixed(0)}`,            sub:"Per transaction",                 color:"#60a5fa", icon:"🧾"},
+        ].map(s=>(
+          <div key={s.label} className="stat-card">
+            <div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em"}}>{s.icon} {s.label}</div>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,color:s.color,letterSpacing:".04em",marginTop:8}}>{s.value}</div>
+            <div style={{fontSize:11,color:"#3a4060",marginTop:4}}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:16}}>
+
+        {/* Revenue chart (14-day bar chart) */}
+        <div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:14,padding:"20px 20px 14px"}}>
+          <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:15,letterSpacing:".08em",marginBottom:16,color:"#dde1f0"}}>📊 14-DAY REVENUE & PROFIT</div>
+          <div style={{display:"flex",alignItems:"flex-end",gap:4,height:120}}>
+            {chartData.map((d,i)=>(
+              <div key={i} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:2,height:"100%",justifyContent:"flex-end"}}>
+                <div style={{width:"100%",display:"flex",flexDirection:"column",gap:1,justifyContent:"flex-end",alignItems:"center",height:"100%"}}>
+                  {/* profit bar inside revenue bar */}
+                  <div style={{position:"relative",width:"100%",height:`${Math.round((d.rev/maxRev)*100)}%`,minHeight:d.rev>0?3:0,background:"#1a3060",borderRadius:"3px 3px 0 0",display:"flex",flexDirection:"column",justifyContent:"flex-end"}}>
+                    {d.prof>0&&<div style={{width:"100%",height:`${Math.round((d.prof/d.rev)*100)}%`,background:"#a3e635",borderRadius:"3px 3px 0 0",minHeight:2}}/>}
+                  </div>
+                </div>
+                <div style={{fontSize:8,color:"#3a4060",marginTop:4,textAlign:"center",transform:"rotate(-40deg)",transformOrigin:"center",whiteSpace:"nowrap"}}>{d.label}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{display:"flex",gap:14,marginTop:10}}>
+            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:10,color:"#606880"}}><div style={{width:10,height:10,background:"#1a3060",borderRadius:2}}/> Revenue</div>
+            <div style={{display:"flex",alignItems:"center",gap:5,fontSize:10,color:"#606880"}}><div style={{width:10,height:10,background:"#a3e635",borderRadius:2}}/> Profit</div>
+          </div>
+        </div>
+
+        {/* Sales by tier */}
+        <div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:14,padding:"20px"}}>
+          <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:15,letterSpacing:".08em",marginBottom:16,color:"#dde1f0"}}>🏷️ SALES BY TIER</div>
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {tierData.map(t=>{
+              const pct = totalRevenue > 0 ? (t.revenue/totalRevenue)*100 : 0;
+              return(
+                <div key={t.key}>
+                  <div style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:5}}>
+                    <span style={{color:t.color}}>{t.icon} {t.label}</span>
+                    <span style={{color:"#dde1f0"}}>{t.orders} orders · <span style={{color:"#34d399",fontWeight:700}}>฿{t.revenue.toLocaleString()}</span></span>
+                  </div>
+                  <div style={{height:8,background:"#1e2238",borderRadius:4,overflow:"hidden"}}>
+                    <div style={{width:`${pct}%`,height:"100%",background:t.color,borderRadius:4,transition:"width .5s"}}/>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Profit tracker */}
+          <div style={{marginTop:20,paddingTop:16,borderTop:"1px solid #1e2238"}}>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:13,letterSpacing:".08em",marginBottom:12,color:"#dde1f0"}}>📉 PROFIT TRACKER</div>
+            <div style={{display:"flex",gap:8}}>
+              {[["Revenue","฿"+totalRevenue.toLocaleString(),"#34d399"],["Cost","฿"+totalCost.toLocaleString(),"#f87171"],["Profit","฿"+totalProfit.toLocaleString(),"#a3e635"]].map(([l,v,c])=>(
+                <div key={l} style={{flex:1,background:"#0a0e1a",border:`1px solid ${c}33`,borderRadius:8,padding:"10px 12px",textAlign:"center"}}>
+                  <div style={{fontSize:9,color:"#606880",textTransform:"uppercase",letterSpacing:".08em",marginBottom:4}}>{l}</div>
+                  <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:17,color:c}}>{v}</div>
+                </div>
+              ))}
+            </div>
+            {/* profit/cost bar */}
+            {totalRevenue>0&&(
+              <div style={{marginTop:10,height:8,background:"#f87171",borderRadius:4,overflow:"hidden",position:"relative"}}>
+                <div style={{position:"absolute",left:0,top:0,height:"100%",width:`${profitMargin}%`,background:"#a3e635",borderRadius:4,transition:"width .5s"}}/>
+              </div>
+            )}
+            {totalRevenue>0&&<div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#606880",marginTop:4}}><span>Cost {(100-+profitMargin).toFixed(1)}%</span><span>Profit {profitMargin}%</span></div>}
+          </div>
+        </div>
+      </div>
+
+      {/* Best sellers */}
+      <div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:14,padding:"20px"}}>
+        <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:15,letterSpacing:".08em",marginBottom:16,color:"#dde1f0"}}>🏆 BEST-SELLING PRODUCTS</div>
+        {bestSellers.length===0?(
+          <div style={{padding:"32px 0",textAlign:"center",color:"#3a4060",fontSize:13}}>No sales data for this period</div>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:8}}>
+            {bestSellers.map((p,i)=>{
+              const pct = (p.units/maxUnits)*100;
+              const medals = ["🥇","🥈","🥉"];
+              return(
+                <div key={p.sku} style={{display:"flex",alignItems:"center",gap:12}}>
+                  <div style={{fontSize:16,width:24,textAlign:"center"}}>{medals[i]||<span style={{fontSize:12,color:"#3a4060",fontWeight:700}}>#{i+1}</span>}</div>
+                  <div style={{width:180,fontSize:12,color:"#dde1f0",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{p.name}</div>
+                  <div style={{flex:1,height:10,background:"#1e2238",borderRadius:5,overflow:"hidden"}}>
+                    <div style={{width:`${pct}%`,height:"100%",background:i===0?"#fbbf24":i===1?"#9098b0":i===2?"#b45309":"#1a3060",borderRadius:5,transition:"width .5s"}}/>
+                  </div>
+                  <div style={{fontSize:12,color:"#dde1f0",fontWeight:700,minWidth:50,textAlign:"right"}}>{p.units} units</div>
+                  <div style={{fontSize:12,color:"#34d399",minWidth:80,textAlign:"right"}}>฿{p.revenue.toLocaleString()}</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Transaction list */}
+      <div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:14,overflow:"hidden",marginTop:16}}>
+        <div style={{padding:"16px 20px",borderBottom:"1px solid #1e2238",fontFamily:"'Bebas Neue',sans-serif",fontSize:15,letterSpacing:".08em"}}>🧾 TRANSACTIONS</div>
+        <div style={{overflowX:"auto"}}>
+          <table style={{width:"100%",borderCollapse:"collapse"}}>
+            <thead><tr style={{borderBottom:"1px solid #1a1e30"}}>
+              {["Receipt","Date","Customer","Tier","Items","Revenue","Profit"].map(h=>(
+                <th key={h} style={{padding:"10px 14px",textAlign:"left",fontSize:10,color:"#606880",fontWeight:500,textTransform:"uppercase",letterSpacing:".1em",whiteSpace:"nowrap"}}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {filtered.length===0?<tr><td colSpan={7} style={{padding:40,textAlign:"center",color:"#3a3f60",fontSize:13}}>No transactions in this period</td></tr>
+              :filtered.map((r,i)=>{
+                const profit = r.items.reduce((s,item)=>{ const p=products.find(p=>p.id===item.id||p.sku===item.sku); return s+(item.price-(p?.cost||0))*item.qty; },0);
+                return(
+                  <tr key={r.id||i} className="row-hover" style={{borderBottom:i<filtered.length-1?"1px solid #131628":"none"}}>
+                    <td style={{padding:"10px 14px",fontSize:11,color:"#606880",fontFamily:"monospace"}}>{r.no}</td>
+                    <td style={{padding:"10px 14px",fontSize:11,color:"#9098b0",whiteSpace:"nowrap"}}>{r.date}</td>
+                    <td style={{padding:"10px 14px",fontSize:12,color:"#dde1f0"}}>{r.customer?.name||"Walk-in"}</td>
+                    <td style={{padding:"10px 14px"}}><TierPill tierKey={r.tierKey}/></td>
+                    <td style={{padding:"10px 14px",fontSize:11,color:"#606880"}}>{r.items.map(i=>`${i.qty}× ${i.name}`).join(", ")}</td>
+                    <td style={{padding:"10px 14px",fontSize:13,color:"#34d399",fontWeight:700}}>฿{r.total.toLocaleString()}</td>
+                    <td style={{padding:"10px 14px",fontSize:13,color:profit>=0?"#a3e635":"#f87171",fontWeight:700}}>฿{profit.toLocaleString()}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {filtered.length>0&&<div style={{padding:"10px 16px",borderTop:"1px solid #131628",fontSize:11,color:"#3a3f60"}}>{filtered.length} transaction{filtered.length!==1?"s":""} · Total ฿{totalRevenue.toLocaleString()} · Profit ฿{totalProfit.toLocaleString()}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ── Main App ──────────────────────────────────────────────────────────────────
+function InventorySystem() {
+  const [products,setProducts]   = useState(initialProducts);
+  const [customers,setCustomers] = useState(initialCustomers);
+  const [receipts,setReceipts]   = useState(initialReceipts);
+  const [tab,setTab]             = useState("inventory");
+  const [storeName,setStoreName] = useState("MY STORE");
+
+  const [search,setSearch]           = useState("");
+  const [category,setCategory]       = useState("All");
+  const [filterAlert,setFilterAlert] = useState(false);
+  const [sortKey,setSortKey]         = useState("name");
+  const [sortDir,setSortDir]         = useState(1);
+  const [modal,setModal]             = useState(null);
+  const [deleteId,setDeleteId]       = useState(null);
+  const [scanModal,setScanModal]     = useState(null);
+  const [scanResult,setScanResult]   = useState(null);
+  const [scanQty,setScanQty]         = useState(1);
+  const [scanFeedback,setScanFeedback]=useState(null);
+  const [reportProduct,setReportProduct]=useState(null);
+
+  const emptyForm={name:"",sku:"",barcode:"",category:"Adult Pouches",cost:"",priceNormal:"",priceSpecial:"",priceVip:"",stock:"",minStock:""};
+  const [form,setForm]=useState(emptyForm);
+
+  const alerts=products.filter(p=>p.stock<=p.minStock);
+  const totalValue=products.reduce((s,p)=>s+p.priceNormal*p.stock,0);
+
+  const filtered=useMemo(()=>{
+    let list=products.filter(p=>{const q=search.toLowerCase();const m=p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)||(p.barcode||"").includes(q);return m&&(category==="All"||p.category===category)&&(!filterAlert||p.stock<=p.minStock);});
+    return[...list].sort((a,b)=>{let av=a[sortKey],bv=b[sortKey];if(typeof av==="string"){av=av.toLowerCase();bv=bv.toLowerCase();}return av<bv?-sortDir:av>bv?sortDir:0;});
+  },[products,search,category,filterAlert,sortKey,sortDir]);
+
+  const bb=useRef(""),bt=useRef(null);
+  useEffect(()=>{
+    if(!scanModal)return;
+    function ok(e){if(e.key==="Enter"){const c=bb.current.trim();bb.current="";if(c.length>3)hbd(c);}else if(e.key.length===1){bb.current+=e.key;clearTimeout(bt.current);bt.current=setTimeout(()=>{bb.current="";},100);}}
+    window.addEventListener("keydown",ok);return()=>window.removeEventListener("keydown",ok);
+  },[scanModal,products]);
+
+  function hbd(code){const product=products.find(p=>p.barcode===code||p.sku===code);if(!product){setScanFeedback({type:"err",msg:`Not found: ${code}`});setTimeout(()=>setScanFeedback(null),3500);return;}setScanResult({product,mode:scanModal});setScanQty(1);setScanFeedback(null);}
+  function applyTx(){if(!scanResult)return;const{product,mode}=scanResult;const delta=mode==="restock"?scanQty:-Math.min(scanQty,product.stock);setProducts(prev=>prev.map(p=>p.id===product.id?{...p,stock:p.stock+delta}:p));setScanFeedback({type:"ok",msg:mode==="restock"?`✓ Restocked ${scanQty} of ${product.name}`:`✓ Consumed ${Math.min(scanQty,product.stock)} of ${product.name}`});setScanResult(null);setTimeout(()=>setScanFeedback(null),3500);}
+  function closeScan(){setScanModal(null);setScanResult(null);setScanFeedback(null);}
+
+  function handleSaleComplete(cartItems, customer, total, receiptObj) {
+    setProducts(prev=>prev.map(p=>{const i=cartItems.find(i=>i.id===p.id);return i?{...p,stock:Math.max(0,p.stock-i.qty)}:p;}));
+    if(customer) setCustomers(prev=>prev.map(c=>c.id===customer.id?{...c,totalSpent:(c.totalSpent||0)+total,visits:(c.visits||0)+1}:c));
+    setReceipts(prev=>[receiptObj,...prev]);
+  }
+
+  function openAdd(){setForm(emptyForm);setModal("add");}
+  function openEdit(p){setForm({name:p.name,sku:p.sku,barcode:p.barcode||"",category:p.category,cost:p.cost,priceNormal:p.priceNormal,priceSpecial:p.priceSpecial,priceVip:p.priceVip,stock:p.stock,minStock:p.minStock});setModal(p);}
+  function saveForm(){if(!form.name||!form.sku)return;const data={...form,cost:+form.cost,priceNormal:+form.priceNormal,priceSpecial:+form.priceSpecial,priceVip:+form.priceVip,stock:+form.stock,minStock:+form.minStock};if(modal==="add")setProducts(prev=>[...prev,{...data,id:genId()}]);else setProducts(prev=>prev.map(p=>p.id===modal.id?{...p,...data}:p));setModal(null);}
+  function confirmDelete(){setProducts(prev=>prev.filter(p=>p.id!==deleteId));setDeleteId(null);}
+  function toggleSort(key){if(sortKey===key)setSortDir(d=>-d);else{setSortKey(key);setSortDir(1);}}
+  const SortIcon=({k})=><span style={{opacity:sortKey===k?1:0.25,fontSize:9,marginLeft:4}}>{sortKey===k?(sortDir===1?"▲":"▼"):"⇅"}</span>;
+  const TABS=[{id:"inventory",label:"📦 Inventory"},{id:"pos",label:"🧾 New Sale"},{id:"customers",label:"👥 Customers"},{id:"reports",label:"📊 Reports"}];
+
+  return(
+    <div style={{minHeight:"100vh",background:"#0b0d18",fontFamily:"'DM Mono','Courier New',monospace",color:"#dde1f0"}}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&display=swap');
+        *{box-sizing:border-box}
+        ::-webkit-scrollbar{width:5px;height:5px} ::-webkit-scrollbar-track{background:#0f1120} ::-webkit-scrollbar-thumb{background:#2a3050;border-radius:3px}
+        input::placeholder{color:#3a3f60} select option{background:#131628}
+        .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+        .badge-ok{background:#0d3326;color:#34d399;border:1px solid #1a5240} .badge-low{background:#2d2000;color:#fbbf24;border:1px solid #4d3800}
+        .badge-out{background:#2d0d0d;color:#f87171;border:1px solid #4d1a1a} .badge-cat{background:#0d1a3a;color:#60a5fa;border:1px solid #1a3060}
+        .form-input{width:100%;background:#0b0d18;border:1px solid #232640;border-radius:8px;padding:10px 14px;color:#dde1f0;font-family:inherit;font-size:13px;transition:border-color .15s}
+        .form-input:focus{outline:none;border-color:#00e5ff} .form-label{font-size:10px;color:#606880;text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;display:block}
+        .btn-primary{background:#00b4cc;color:#000;border:none;padding:9px 20px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.04em;transition:background .15s} .btn-primary:hover{background:#00d0ea}
+        .btn-restock{background:#0d3326;color:#34d399;border:1px solid #1a5240;padding:10px 18px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s} .btn-restock:hover{background:#1a5240}
+        .btn-consume{background:#2d0d0d;color:#f87171;border:1px solid #4d1a1a;padding:10px 18px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s} .btn-consume:hover{background:#4d1a1a}
+        .btn-ghost{background:transparent;color:#9098b0;border:1px solid #232640;padding:9px 18px;border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer;transition:all .15s} .btn-ghost:hover{border-color:#00e5ff;color:#dde1f0}
+        .btn-danger{background:#3d0f0f;color:#f87171;border:1px solid #5c1a1a;padding:9px 18px;border-radius:8px;font-family:inherit;font-size:12px;cursor:pointer} .btn-danger:hover{background:#5c1a1a}
+        .icon-btn{background:transparent;border:none;cursor:pointer;padding:5px 8px;border-radius:6px;font-size:14px;transition:background .1s} .icon-btn:hover{background:#1a1e30}
+        .chip{display:inline-flex;align-items:center;padding:5px 14px;border-radius:999px;font-size:11px;cursor:pointer;border:1px solid #232640;background:transparent;color:#9098b0;font-family:inherit;transition:all .15s;letter-spacing:.04em}
+        .chip.active{background:#00e5ff;color:#000;border-color:#00e5ff;font-weight:700} .chip:hover:not(.active){border-color:#00e5ff;color:#dde1f0}
+        .row-hover:hover{background:#111428!important}
+        .stat-card{background:#0f1120;border:1px solid #1e2238;border-radius:12px;padding:18px 22px}
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px}
+        .modal{background:#0f1120;border:1px solid #1e2238;border-radius:16px;padding:28px;width:580px;max-width:100%;max-height:92vh;overflow-y:auto}
+        .tab-btn{padding:9px 18px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;border:none;letter-spacing:.04em;transition:all .15s}
+        .tab-btn.active{background:#dde1f0;color:#0b0d18} .tab-btn:not(.active){background:transparent;color:#606880;border:1px solid #232640} .tab-btn:not(.active):hover{color:#dde1f0;border-color:#dde1f0}
+        .th{cursor:pointer;user-select:none} .th:hover{color:#dde1f0}
+        @keyframes scanline{0%{top:20%}50%{top:76%}100%{top:20%}} @keyframes spin{to{transform:rotate(360deg)}}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+        .pulse{animation:pulse 2s infinite} .fadein{animation:fadeIn .25s ease}
+      `}</style>
+
+      {/* Header */}
+      <div style={{background:"#0f1120",borderBottom:"1px solid #1e2238",padding:"14px 28px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
+        <div style={{display:"flex",alignItems:"center",gap:20,flexWrap:"wrap"}}>
+          <div>
+            <input value={storeName} onChange={e=>setStoreName(e.target.value)} title="Click to edit store name"
+              style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:24,letterSpacing:".1em",color:"#fff",background:"transparent",border:"none",outline:"none",cursor:"text",width:220}}/>
+            <div style={{fontSize:10,color:"#3a4060",letterSpacing:".14em"}}>RETAIL INVENTORY SYSTEM</div>
+          </div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {TABS.map(t=><button key={t.id} className={`tab-btn${tab===t.id?" active":""}`} onClick={()=>setTab(t.id)}>{t.label}</button>)}
+          </div>
+        </div>
+        {tab==="inventory"&&(
+          <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+            <button className="btn-restock" onClick={()=>{setScanResult(null);setScanFeedback(null);setScanModal("restock");}}>📥 Restock</button>
+            <button className="btn-consume" onClick={()=>{setScanResult(null);setScanFeedback(null);setScanModal("consume");}}>📤 Consume</button>
+            <button className="btn-primary" onClick={openAdd}>+ Add Product</button>
+          </div>
+        )}
+      </div>
+
+      {tab==="pos"&&<div style={{padding:"24px 28px",maxWidth:700,margin:"0 auto"}}><POSPanel products={products} customers={customers} onSaleComplete={handleSaleComplete} onNewCustomer={c=>setCustomers(prev=>[...prev,c])} storeName={storeName}/></div>}
+
+      {tab==="customers"&&<CustomersTab customers={customers} receipts={receipts} storeName={storeName} onAdd={c=>setCustomers(prev=>[...prev,c])} onEdit={c=>setCustomers(prev=>prev.map(x=>x.id===c.id?c:x))} onDelete={id=>setCustomers(prev=>prev.filter(c=>c.id!==id))}/>}
+
+      {tab==="reports"&&<SalesReports receipts={receipts} products={products}/>}
+
+      {tab==="inventory"&&(
+        <div style={{padding:"24px 28px",maxWidth:1600,margin:"0 auto"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:22}}>
+            {[{label:"Total Products",value:products.length,icon:"📦",color:"#60a5fa"},{label:"Inventory Value",value:`$${totalValue.toLocaleString()}`,icon:"💰",color:"#34d399"},{label:"Low / At Limit",value:alerts.filter(p=>p.stock>0).length,icon:"⚠️",color:"#fbbf24"},{label:"Out of Stock",value:alerts.filter(p=>p.stock===0).length,icon:"🚫",color:"#f87171"}].map(s=>(
+              <div key={s.label} className="stat-card"><div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".1em"}}>{s.label}</div><div style={{display:"flex",alignItems:"center",gap:10,marginTop:10}}><span style={{fontSize:22}}>{s.icon}</span><span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:30,letterSpacing:".04em",color:s.color}}>{s.value}</span></div></div>
+            ))}
+          </div>
+          {alerts.length>0&&<div style={{background:"#1c1400",border:"1px solid #3d2e00",borderRadius:10,padding:"11px 16px",marginBottom:16,display:"flex",alignItems:"center",gap:10}}><span className="pulse" style={{fontSize:16}}>⚠️</span><span style={{fontSize:12,color:"#fcd34d"}}><strong>{alerts.length}</strong> product{alerts.length>1?"s":""} need restocking —&nbsp;<span style={{cursor:"pointer",textDecoration:"underline"}} onClick={()=>setFilterAlert(f=>!f)}>{filterAlert?"Show all":"View alerts"}</span></span></div>}
+          <div style={{display:"flex",gap:10,marginBottom:18,flexWrap:"wrap",alignItems:"center"}}>
+            <div style={{position:"relative",flex:"1",minWidth:200}}><span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#3a3f60",fontSize:13}}>🔍</span><input className="form-input" style={{paddingLeft:36}} placeholder="Search name, SKU or barcode…" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+            <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{CATEGORIES.map(c=><button key={c} className={`chip${category===c?" active":""}`} onClick={()=>setCategory(c)}>{c}</button>)}</div>
+            {filterAlert&&<button className="chip active" style={{background:"#3d2e00",borderColor:"#3d2e00",color:"#fbbf24"}} onClick={()=>setFilterAlert(false)}>⚠️ Alerts ✕</button>}
+          </div>
+          <div style={{background:"#0f1120",border:"1px solid #1e2238",borderRadius:14,overflow:"hidden"}}>
+            <div style={{overflowX:"auto"}}>
+              <table style={{width:"100%",borderCollapse:"collapse"}}>
+                <thead><tr style={{borderBottom:"1px solid #1a1e30"}}>
+                  {[["name","Product"],["sku","SKU"],["barcode","Barcode"],["category","Cat."],["priceNormal","🏷️ Normal"],["priceSpecial","⭐ Special"],["priceVip","👑 VIP"],["stock","Stock"],[null,"Status"],[null,""]].map(([key,label])=>(
+                    <th key={label} className={key?"th":""} onClick={key?()=>toggleSort(key):undefined} style={{padding:"12px 14px",textAlign:"left",fontSize:10,color:"#606880",fontWeight:500,textTransform:"uppercase",letterSpacing:".1em",whiteSpace:"nowrap"}}>{label}{key&&<SortIcon k={key}/>}</th>
+                  ))}
+                </tr></thead>
+                <tbody>
+                  {filtered.length===0?<tr><td colSpan={10} style={{padding:40,textAlign:"center",color:"#3a3f60",fontSize:13}}>No products found</td></tr>
+                  :filtered.map((p,i)=>(
+                    <tr key={p.id} className="row-hover" style={{borderBottom:i<filtered.length-1?"1px solid #131628":"none"}}>
+                      <td style={{padding:"12px 14px",fontSize:13,color:"#dde1f0",fontWeight:500,whiteSpace:"nowrap"}}>{p.name}</td>
+                      <td style={{padding:"12px 14px",fontSize:11,color:"#606880"}}>{p.sku}</td>
+                      <td style={{padding:"12px 14px"}}><span style={{fontSize:11,color:"#3a4060",background:"#0a0c14",border:"1px solid #1a1e30",padding:"2px 8px",borderRadius:4,fontFamily:"monospace"}}>{p.barcode||"—"}</span></td>
+                      <td style={{padding:"12px 14px"}}><span className="badge badge-cat">{p.category}</span></td>
+                      <td style={{padding:"12px 14px",fontSize:13,color:"#60a5fa",fontWeight:500}}>${p.priceNormal.toFixed(2)}</td>
+                      <td style={{padding:"12px 14px",fontSize:13,color:"#fbbf24",fontWeight:500}}>${p.priceSpecial.toFixed(2)}</td>
+                      <td style={{padding:"12px 14px",fontSize:13,color:"#c084fc",fontWeight:500}}>${p.priceVip.toFixed(2)}</td>
+                      <td style={{padding:"12px 14px"}}><div style={{display:"flex",alignItems:"center",gap:8}}><span style={{fontSize:14,fontWeight:600,color:p.stock===0?"#f87171":p.stock<=p.minStock?"#fbbf24":"#dde1f0",minWidth:24}}>{p.stock}</span><MiniBar stock={p.stock} minStock={p.minStock}/></div></td>
+                      <td style={{padding:"12px 14px"}}><StockStatus stock={p.stock} minStock={p.minStock}/></td>
+                      <td style={{padding:"12px 14px"}}><div style={{display:"flex",gap:2}}><button className="icon-btn" title="Product Report" onClick={()=>setReportProduct(p)}>📊</button><button className="icon-btn" onClick={()=>openEdit(p)}>✏️</button><button className="icon-btn" onClick={()=>setDeleteId(p.id)}>🗑️</button></div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div style={{padding:"10px 16px",borderTop:"1px solid #131628",fontSize:11,color:"#3a3f60"}}>{filtered.length} of {products.length} products</div>
+          </div>
+        </div>
+      )}
+
+      {/* Restock/Consume Modal */}
+      {scanModal&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&closeScan()}>
+          <div className="modal">
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}>
+              <div><div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:22,letterSpacing:".08em",color:scanModal==="restock"?"#34d399":"#f87171"}}>{scanModal==="restock"?"📥 RESTOCK":"📤 CONSUME"}</div><div style={{fontSize:10,color:"#606880",letterSpacing:".1em",marginTop:2}}>SCAN BARCODE OR ENTER MANUALLY</div></div>
+              <button className="icon-btn" onClick={closeScan} style={{fontSize:18,color:"#606880"}}>✕</button>
+            </div>
+            {scanFeedback&&<div className="fadein" style={{padding:"10px 14px",borderRadius:8,marginBottom:14,fontSize:13,color:scanFeedback.type==="ok"?"#34d399":"#f87171",background:scanFeedback.type==="ok"?"#0d3326":"#2d0d0d",border:`1px solid ${scanFeedback.type==="ok"?"#1a5240":"#4d1a1a"}`}}>{scanFeedback.msg}</div>}
+            {!scanResult&&<CameraScanner onDetected={hbd}/>}
+            {scanResult&&(
+              <div className="fadein" style={{background:"#0a0e1a",border:"1px solid #1e2238",borderRadius:12,padding:20}}>
+                <div style={{marginBottom:12,opacity:.6}}><BarcodeDisplay value={scanResult.product.barcode||scanResult.product.sku}/></div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
+                  <div><div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".08em"}}>Product</div><div style={{fontSize:14,color:"#dde1f0",fontWeight:600,marginTop:4}}>{scanResult.product.name}</div><div style={{fontSize:11,color:"#3a4060",marginTop:2}}>{scanResult.product.sku}</div></div>
+                  <div><div style={{fontSize:10,color:"#606880",textTransform:"uppercase",letterSpacing:".08em"}}>Current Stock</div><div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,letterSpacing:".04em",marginTop:4,color:scanResult.product.stock===0?"#f87171":scanResult.product.stock<=scanResult.product.minStock?"#fbbf24":"#34d399"}}>{scanResult.product.stock} units</div></div>
+                </div>
+                <div style={{marginBottom:16}}>
+                  <label className="form-label">Quantity to {scanModal}</label>
+                  <div style={{display:"flex",alignItems:"center",gap:10}}>
+                    <button className="icon-btn" style={{background:"#1a1e30",fontSize:18,color:"#dde1f0",width:36,height:36,borderRadius:8}} onClick={()=>setScanQty(q=>Math.max(1,q-1))}>−</button>
+                    <input className="form-input" type="number" min="1" value={scanQty} onChange={e=>setScanQty(Math.max(1,+e.target.value))} style={{width:76,textAlign:"center",fontSize:16}}/>
+                    <button className="icon-btn" style={{background:"#1a1e30",fontSize:18,color:"#dde1f0",width:36,height:36,borderRadius:8}} onClick={()=>setScanQty(q=>q+1)}>+</button>
+                    <span style={{fontSize:12,color:"#606880"}}>→ New: <strong style={{color:"#dde1f0"}}>{scanModal==="restock"?scanResult.product.stock+scanQty:Math.max(0,scanResult.product.stock-scanQty)}</strong></span>
+                  </div>
+                  {scanModal==="consume"&&scanQty>scanResult.product.stock&&<div style={{fontSize:11,color:"#fbbf24",marginTop:6}}>⚠️ Exceeds stock — will floor at 0</div>}
+                </div>
+                <div style={{display:"flex",gap:10}}>
+                  <button style={{flex:1}} className={scanModal==="restock"?"btn-restock":"btn-consume"} onClick={applyTx}>{scanModal==="restock"?`📥 Restock ${scanQty} unit${scanQty>1?"s":""}`:` 📤 Consume ${scanQty} unit${scanQty>1?"s":""}`}</button>
+                  <button className="btn-ghost" onClick={()=>{setScanResult(null);setScanFeedback(null);}}>Scan Another</button>
+                </div>
+              </div>
+            )}
+            {!scanResult&&<div style={{marginTop:12,fontSize:11,color:"#3a4060",textAlign:"center"}}>USB barcode scanner? Just scan — keystrokes captured automatically.</div>}
+          </div>
+        </div>
+      )}
+
+      {/* Add/Edit Product Modal */}
+      {modal!==null&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setModal(null)}>
+          <div className="modal">
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,letterSpacing:".08em",marginBottom:22}}>{modal==="add"?"ADD NEW PRODUCT":`EDIT — ${modal.name}`}</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px"}}>
+              <div style={{gridColumn:"1/-1",marginBottom:14}}><label className="form-label">Product Name</label><input className="form-input" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Air Jordan 1"/></div>
+              <div style={{marginBottom:14}}><label className="form-label">SKU</label><input className="form-input" value={form.sku} onChange={e=>setForm(f=>({...f,sku:e.target.value}))} placeholder="AJ1-001"/></div>
+              <div style={{marginBottom:14}}><label className="form-label">Barcode</label><input className="form-input" value={form.barcode} onChange={e=>setForm(f=>({...f,barcode:e.target.value}))} placeholder="012345678901"/></div>
+              <div style={{marginBottom:14}}><label className="form-label">Category</label><select className="form-input" value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))}>{CATEGORIES.filter(c=>c!=="All").map(c=><option key={c}>{c}</option>)}</select></div>
+              <div style={{marginBottom:14}}><label className="form-label">Cost Price ($)</label><input className="form-input" type="number" min="0" value={form.cost} onChange={e=>setForm(f=>({...f,cost:e.target.value}))} placeholder="0.00"/></div>
+              <div style={{gridColumn:"1/-1",marginBottom:10,marginTop:4}}><div style={{fontSize:10,color:"#3a4060",textTransform:"uppercase",letterSpacing:".12em",paddingBottom:8,borderBottom:"1px solid #1a1e30"}}>Selling Prices</div></div>
+              <div style={{marginBottom:14}}><label className="form-label" style={{color:"#60a5fa"}}>🏷️ Normal ($)</label><input className="form-input" type="number" min="0" value={form.priceNormal} onChange={e=>setForm(f=>({...f,priceNormal:e.target.value}))} placeholder="0.00" style={{borderColor:"#1a3060"}}/></div>
+              <div style={{marginBottom:14}}><label className="form-label" style={{color:"#fbbf24"}}>⭐ Special ($)</label><input className="form-input" type="number" min="0" value={form.priceSpecial} onChange={e=>setForm(f=>({...f,priceSpecial:e.target.value}))} placeholder="0.00" style={{borderColor:"#4d3800"}}/></div>
+              <div style={{gridColumn:"1/-1",marginBottom:14}}><label className="form-label" style={{color:"#c084fc"}}>👑 VIP ($)</label><input className="form-input" type="number" min="0" value={form.priceVip} onChange={e=>setForm(f=>({...f,priceVip:e.target.value}))} placeholder="0.00" style={{borderColor:"#3a1a60"}}/></div>
+              <div style={{gridColumn:"1/-1",marginBottom:10,marginTop:4}}><div style={{fontSize:10,color:"#3a4060",textTransform:"uppercase",letterSpacing:".12em",paddingBottom:8,borderBottom:"1px solid #1a1e30"}}>Stock</div></div>
+              <div style={{marginBottom:14}}><label className="form-label">Current Stock</label><input className="form-input" type="number" min="0" value={form.stock} onChange={e=>setForm(f=>({...f,stock:e.target.value}))} placeholder="0"/></div>
+              <div style={{marginBottom:20}}><label className="form-label">Min Stock (alert)</label><input className="form-input" type="number" min="0" value={form.minStock} onChange={e=>setForm(f=>({...f,minStock:e.target.value}))} placeholder="0"/></div>
+            </div>
+            <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}><button className="btn-ghost" onClick={()=>setModal(null)}>Cancel</button><button className="btn-primary" onClick={saveForm}>{modal==="add"?"Add Product":"Save Changes"}</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Product Modal */}
+      {deleteId!==null&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setDeleteId(null)}>
+          <div className="modal" style={{width:360}}>
+            <div style={{fontSize:36,marginBottom:12}}>🗑️</div>
+            <div style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:20,letterSpacing:".08em",marginBottom:10}}>DELETE PRODUCT?</div>
+            <div style={{fontSize:13,color:"#9098b0",marginBottom:24}}>This cannot be undone.</div>
+            <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}><button className="btn-ghost" onClick={()=>setDeleteId(null)}>Cancel</button><button className="btn-danger" onClick={confirmDelete}>Delete</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* Product Report Modal */}
+      {reportProduct&&<ProductReportModal product={reportProduct} receipts={receipts} onClose={()=>setReportProduct(null)}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(InventorySystem));
+  </script>
+</body>
+</html>
